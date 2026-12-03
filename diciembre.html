@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Feliz 03 mi amor - Planeta y Agenda</title>
+    <!-- Fuentes Google Fonts: geométrica para respaldo de Century Gothic y script para la agenda -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Questrial&display=swap" rel="stylesheet">
+    <!-- Librería Three.js para la escena 3D del planeta -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        /* =========================================================
+           ESTILOS GENERALES Y RESET
+        ========================================================= */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100%;
+            background: #05020c;
+            color: #ffffff;
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* =========================================================
+           CONTROLES FLOTANTES GLOBALES (MÚSICA Y PANTALLA COMPLETA)
+        ========================================================= */
+        .global-controls {
+            position: fixed;
+            top: 14px;
+            right: 14px;
+            z-index: 120;
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-pill {
+            width: 42px;
+            height: 42px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(15, 8, 30, 0.72);
+            backdrop-filter: blur(8px);
+            color: #ffffff;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .control-pill:hover {
+            transform: scale(1.08);
+            background: rgba(244, 114, 182, 0.28);
+        }
+
+        .control-pill:active {
+            transform: scale(0.95);
+        }
+
+        /* =========================================================
+           BARRA DE NAVEGACIÓN ENTRE PÁGINAS (ADELANTAR / ATRASAR)
+        ========================================================= */
+        .page-nav-bar {
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 120;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            background: rgba(14, 7, 28, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+            max-width: 95vw;
+        }
+
+        .nav-arrow-btn {
+            padding: 7px 14px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.09);
+            color: #ffffff;
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+        }
+
+        .nav-arrow-btn:hover:not(:disabled) {
+            background: rgba(244, 114, 182, 0.32);
+            transform: scale(1.04);
+        }
+
+        .nav-arrow-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        .page-dots {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 4px;
+        }
+
+        .page-dot {
+            width: 26px;
+            height: 26px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.06);
+            color: rgba(255, 255, 255, 0.72);
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.25s ease;
+        }
+
+        .page-dot.active {
+            background: linear-gradient(135deg, #22c55e, #ec4899);
+            color: #ffffff;
+            border-color: transparent;
+            transform: scale(1.1);
+            box-shadow: 0 0 12px rgba(236, 72, 153, 0.55);
+        }
+
+        /* =========================================================
+           BOTONES DE ACCIÓN LUMINOSOS (REEMPLAZO ESTABLE DE CORAZONES)
+        ========================================================= */
+        .action-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 14px 28px;
+            border-radius: 9999px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: #ffffff;
+            cursor: pointer;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.6s ease;
+            animation: gentlePulse 2.4s infinite ease-in-out;
+        }
+
+        .action-pill-btn:hover {
+            transform: translateY(-2px) scale(1.04);
+        }
+
+        .action-pill-btn:active {
+            transform: scale(0.96);
+        }
+
+        .btn-emerald {
+            background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+            box-shadow: 0 8px 26px rgba(34, 197, 94, 0.48);
+        }
+
+        .btn-rose {
+            background: linear-gradient(135deg, #f472b6 0%, #db2777 100%);
+            box-shadow: 0 8px 26px rgba(244, 114, 182, 0.52);
+        }
+
+        @keyframes gentlePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+        }
+
+        /* =========================================================
+           1RA HOJA: PORTADA ROMÁNTICA (CENTURY GOTHIC)
+        ========================================================= */
+        #stage-cover {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: radial-gradient(circle at 50% 35%, #23103a 0%, #0d051a 55%, #04010a 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px 24px 84px;
+            transition: opacity 0.85s ease, visibility 0.85s ease;
+        }
+
+        #stage-cover.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .cover-stars {
+            position: absolute;
+            inset: 0;
+            background-image:
+                radial-gradient(2px 2px at 18% 22%, rgba(255,255,255,0.85), transparent),
+                radial-gradient(2px 2px at 78% 18%, rgba(244,114,182,0.85), transparent),
+                radial-gradient(1.5px 1.5px at 32% 72%, rgba(134,239,172,0.85), transparent),
+                radial-gradient(2px 2px at 84% 68%, rgba(255,255,255,0.75), transparent),
+                radial-gradient(1.5px 1.5px at 52% 14%, rgba(253,224,71,0.8), transparent),
+                radial-gradient(2px 2px at 14% 84%, rgba(244,114,182,0.75), transparent);
+            opacity: 0.75;
+            pointer-events: none;
+            animation: twinkleCover 4s infinite alternate ease-in-out;
+        }
+
+        @keyframes twinkleCover {
+            0% { opacity: 0.45; }
+            100% { opacity: 0.95; }
+        }
+
+        .cover-content {
+            position: relative;
+            z-index: 2;
+            max-width: 720px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .cover-title {
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: clamp(2.1rem, 6vw, 3.8rem);
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            color: #fff5fa;
+            text-shadow: 0 0 24px rgba(244, 114, 182, 0.7), 0 4px 14px rgba(0, 0, 0, 0.6);
+            margin-bottom: 16px;
+            opacity: 0;
+            transform: translateY(18px);
+            animation: fadeUpIn 1.1s ease forwards 0.2s;
+        }
+
+        .cover-subtitle {
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: clamp(1.05rem, 2.6vw, 1.45rem);
+            line-height: 1.6;
+            letter-spacing: 0.02em;
+            color: #fce7f3;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+            max-width: 620px;
+            margin-bottom: 36px;
+            opacity: 0;
+            transform: translateY(18px);
+            animation: fadeUpIn 1.1s ease forwards 0.7s;
+        }
+
+        @keyframes fadeUpIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .cover-action-wrap {
+            opacity: 0;
+            transform: translateY(14px);
+            animation: fadeUpIn 1.1s ease forwards 1.2s;
+        }
+
+        .audio-tip {
+            position: absolute;
+            bottom: 68px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.82rem;
+            color: rgba(255, 255, 255, 0.68);
+            letter-spacing: 0.04em;
+            width: 90%;
+            text-align: center;
+        }
+
+        /* =========================================================
+           2DA HOJA: VIDEO EN PANTALLA COMPLETA (REPRODUCTOR DUAL)
+        ========================================================= */
+        #stage-video {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 55;
+            background: #030108;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 58px 12px 124px;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.75s ease, visibility 0.75s ease;
+        }
+
+        #stage-video.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .video-box {
+            position: relative;
+            width: 100%;
+            max-width: 920px;
+            height: 68vh;
+            max-height: calc(100vh - 185px);
+            min-height: 300px;
+            border-radius: 18px;
+            overflow: hidden;
+            background: #000000;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #story-video {
+            width: 100%;
+            height: 100%;
+            min-height: 300px;
+            object-fit: contain;
+            background: #000000;
+            display: block;
+        }
+
+        .video-sound-pill {
+            position: absolute;
+            top: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 8;
+            display: none;
+            padding: 8px 16px;
+            border-radius: 9999px;
+            background: rgba(10, 5, 22, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #fce7f3;
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            backdrop-filter: blur(6px);
+            transition: transform 0.2s ease, background 0.2s ease;
+        }
+
+        .video-sound-pill.visible {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .video-sound-pill:hover {
+            transform: translateX(-50%) scale(1.04);
+            background: rgba(244, 114, 182, 0.32);
+        }
+
+        .video-next-wrap {
+            position: fixed;
+            bottom: 66px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 62;
+            display: flex;
+            justify-content: center;
+            width: 92%;
+        }
+
+        /* =========================================================
+           3RA HOJA: ESCENA 3D DEL PLANETA (CENTURY GOTHIC)
+        ========================================================= */
+        #stage-planet {
+            position: fixed;
+            inset: 0;
+            z-index: 30;
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transition: opacity 0.9s ease, visibility 0.9s ease;
+        }
+
+        #stage-planet.active {
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #ui-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px 16px 80px;
+        }
+
+        #sky-message {
+            margin-top: 28px;
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: clamp(1.15rem, 3.2vw, 1.85rem);
+            letter-spacing: 0.04em;
+            color: #ffffff;
+            text-align: center;
+            text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85), 0 0 22px rgba(244, 114, 182, 0.55);
+            opacity: 0;
+            transform: translateY(10px);
+            transition: opacity 0.9s ease, transform 0.9s ease;
+        }
+
+        #sky-message.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        #final-letter {
+            position: absolute;
+            top: 48px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            max-width: 720px;
+            max-height: 56vh;
+            overflow-y: auto;
+            background: rgba(10, 5, 24, 0.58);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 20px;
+            padding: 18px 20px;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1.1s ease;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(244, 114, 182, 0.5) transparent;
+        }
+
+        #final-letter.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .letter-title {
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: clamp(1.08rem, 2.8vw, 1.5rem);
+            font-weight: 700;
+            color: #fbcfe8;
+            margin-bottom: 12px;
+            line-height: 1.35;
+        }
+
+        .letter-paragraph {
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: clamp(0.84rem, 2vw, 0.96rem);
+            line-height: 1.58;
+            color: #f3f4f6;
+            margin-bottom: 10px;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 0.9s ease, transform 0.9s ease;
+        }
+
+        .letter-paragraph.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .letter-signature {
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: clamp(0.95rem, 2.3vw, 1.12rem);
+            font-weight: 700;
+            color: #86efac;
+            margin-top: 10px;
+            opacity: 0;
+            transform: translateY(8px);
+            transition: opacity 0.9s ease, transform 0.9s ease;
+        }
+
+        .letter-signature.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .planet-next-wrap {
+            position: fixed;
+            bottom: 66px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 25;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 1s ease;
+        }
+
+        .planet-next-wrap.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* =========================================================
+           4TA HOJA: AGENDA DE DICIEMBRE CON 31 POST-ITS
+        ========================================================= */
+        #stage-agenda {
+            position: relative;
+            z-index: 40;
+            min-height: 100vh;
+            width: 100%;
+            background: radial-gradient(circle at 50% 0%, #24103c 0%, #0e061c 55%, #05020c 100%);
+            padding: 72px 18px 92px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #stage-agenda.active {
+            display: flex;
+            animation: fadeInAgenda 0.85s ease forwards;
+        }
+
+        @keyframes fadeInAgenda {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .agenda-header {
+            text-align: center;
+            max-width: 780px;
+            margin-bottom: 26px;
+        }
+
+        .agenda-title {
+            font-family: 'Dancing Script', cursive;
+            font-size: clamp(2rem, 5.5vw, 3.2rem);
+            color: #fbcfe8;
+            text-shadow: 0 0 18px rgba(244, 114, 182, 0.55);
+            margin-bottom: 8px;
+        }
+
+        .agenda-subtitle {
+            font-size: clamp(0.9rem, 2.2vw, 1.05rem);
+            color: rgba(255, 255, 255, 0.78);
+            margin-bottom: 14px;
+        }
+
+        .postits-grid {
+            width: 100%;
+            max-width: 1120px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 18px;
+        }
+
+        .postit-card {
+            position: relative;
+            min-height: 148px;
+            padding: 20px 14px 16px;
+            border-radius: 6px 18px 6px 18px;
+            color: #1f1629;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .postit-card::before {
+            content: '';
+            position: absolute;
+            top: -7px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 46px;
+            height: 14px;
+            background: rgba(255, 255, 255, 0.48);
+            border-radius: 3px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+        }
+
+        .postit-card:hover {
+            transform: translateY(-6px) rotate(0deg) scale(1.04) !important;
+            box-shadow: 0 16px 30px rgba(244, 114, 182, 0.35);
+            z-index: 5;
+        }
+
+        .postit-date {
+            font-weight: 700;
+            font-size: 0.96rem;
+            margin-bottom: 8px;
+            color: #1e132b;
+        }
+
+        .postit-status {
+            font-size: 0.78rem;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.62);
+            color: #3b2454;
+            font-weight: 600;
+        }
+
+        .postit-card.opened .postit-status {
+            background: rgba(22, 163, 74, 0.18);
+            color: #14532d;
+        }
+
+        /* Modal de lectura de cada Post-it */
+        #postit-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 140;
+            background: rgba(4, 1, 10, 0.8);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 18px;
+        }
+
+        #postit-modal.open {
+            display: flex;
+            animation: fadeInAgenda 0.3s ease forwards;
+        }
+
+        .modal-sheet {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            max-height: 84vh;
+            overflow-y: auto;
+            border-radius: 22px;
+            padding: 28px 24px 24px;
+            color: #1d1427;
+            box-shadow: 0 24px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            width: 34px;
+            height: 34px;
+            border-radius: 9999px;
+            border: none;
+            background: rgba(0, 0, 0, 0.12);
+            color: #1d1427;
+            font-size: 1.15rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .modal-date {
+            font-family: 'Dancing Script', cursive;
+            font-size: clamp(1.75rem, 4.5vw, 2.35rem);
+            font-weight: 700;
+            color: #4a154b;
+            margin-bottom: 14px;
+            text-align: center;
+        }
+
+        .modal-text {
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-size: clamp(0.95rem, 2.3vw, 1.08rem);
+            line-height: 1.72;
+            color: #1f172a;
+            text-align: justify;
+            margin-bottom: 22px;
+        }
+
+        .modal-nav {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .modal-nav-btn {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: none;
+            background: rgba(30, 19, 43, 0.12);
+            color: #1e132b;
+            font-family: 'Century Gothic', 'Questrial', sans-serif;
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .modal-nav-btn:hover:not(:disabled) {
+            background: rgba(30, 19, 43, 0.22);
+        }
+
+        .modal-nav-btn:disabled {
+            opacity: 0.4;
+            cursor: default;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Audio de fondo: Matisse - Cómo Duele (se activa a partir de la 3ra hoja) -->
+    <audio id="bg-music" loop preload="none" referrerpolicy="no-referrer">
+        <source src="https://www.dropbox.com/scl/fi/uxvrfh4tefuficemp8lsh/Matisse-C-mo-Duele-Letra-Lyrics.mp3?rlkey=5htpu49ugbqzj392sn1l4y8s7&st=fp8iry2e&raw=1" type="audio/mpeg">
+    </audio>
+
+    <!-- Controles flotantes de música y pantalla completa -->
+    <div class="global-controls">
+        <button class="control-pill" id="btn-audio" title="Activar / Pausar música" aria-label="Control de música">🔇</button>
+        <button class="control-pill" id="btn-fullscreen" title="Pantalla completa" aria-label="Pantalla completa">⛶</button>
+    </div>
+
+    <!-- Barra global para adelantar o atrasar páginas -->
+    <nav class="page-nav-bar" aria-label="Navegación entre hojas">
+        <button class="nav-arrow-btn" id="btn-page-prev" disabled>← Anterior</button>
+        <div class="page-dots">
+            <button class="page-dot active" data-page="1" title="Hoja 1: Portada">1</button>
+            <button class="page-dot" data-page="2" title="Hoja 2: Video">2</button>
+            <button class="page-dot" data-page="3" title="Hoja 3: Planeta">3</button>
+            <button class="page-dot" data-page="4" title="Hoja 4: Post-its">4</button>
+        </div>
+        <button class="nav-arrow-btn" id="btn-page-next">Siguiente →</button>
+    </nav>
+
+    <!-- =========================================================
+         1RA HOJA: PORTADA ROMÁNTICA (CENTURY GOTHIC)
+    ========================================================= -->
+    <section id="stage-cover">
+        <div class="cover-stars"></div>
+        <div class="cover-content">
+            <h1 class="cover-title">Feliz 03 mi amor.</h1>
+            <p class="cover-subtitle">
+                Cada mes es una excusa más para reafirmar lo que mi corazón no deja de buscar.
+            </p>
+            <div class="cover-action-wrap">
+                <button class="action-pill-btn btn-emerald" id="btn-start-story">
+                    <span>💚 Ver nuestro video especial →</span>
+                </button>
+            </div>
+        </div>
+        <div class="audio-tip">Toca el botón verde o usa los números de abajo para avanzar ✨</div>
+    </section>
+
+    <!-- =========================================================
+         2DA HOJA: VIDEO INTEGRADO EN LA PÁGINA
+    ========================================================= -->
+    <section id="stage-video">
+        <div class="video-box">
+            <button type="button" class="video-sound-pill" id="video-sound-pill">Toca aquí para activar el sonido 🔊</button>
+            <video
+                id="story-video"
+                src="https://files.catbox.moe/pri15c.mp4"
+                controls
+                playsinline
+                webkit-playsinline
+                preload="auto">
+            </video>
+        </div>
+
+        <!-- Botón luminoso directo hacia la 3ra hoja (Planeta 3D) -->
+        <div class="video-next-wrap">
+            <button class="action-pill-btn btn-rose" id="btn-to-planet">
+                <span>💖 Continuar a nuestro planeta →</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         3RA HOJA: ESCENA 3D DEL PLANETA
+    ========================================================= -->
+    <section id="stage-planet">
+        <div id="canvas-container"></div>
+
+        <div id="ui-layer">
+            <div id="sky-message">Tú, por tu lado.</div>
+
+            <div id="final-letter">
+                <h2 class="letter-title">Aunque el mundo nos ponga distancia, tú sigues siendo mi lugar</h2>
+                <p class="letter-paragraph" id="p1">
+                    A veces la vida nos pone pausas difíciles y momentos de distanciamiento que duelen más de lo que las palabras pueden explicar. Sin embargo, quiero que sepas algo con total certeza: sin importar cuánto tiempo o silencio existiera entre nosotros, mi corazón nunca dejó de latir por ti.
+                </p>
+                <p class="letter-paragraph" id="p2">
+                    Es curioso cómo funciona lo que siento, porque cuanto más me alejabas, más fuerte me aferraba a la idea de nosotros; y cuando más solo me sentía, más te buscaba en mis recuerdos, refugiándome en tu sonrisa y en todo lo bonito que hemos vivido para no soltarte. Eres esa constante que permanece firme incluso en los días nublados, la persona a la que siempre quiero volver.
+                </p>
+                <p class="letter-paragraph" id="p3">
+                    Gracias por seguir aquí, por lo que somos y por cada capítulo que seguimos escribiendo juntos.
+                </p>
+                <div class="letter-signature" id="sig">Feliz 03 de cada mes mi chaaparrita hermosa 🩷💚</div>
+            </div>
+        </div>
+
+        <!-- Botón luminoso al concluir el planeta hacia la 4ta hoja (Agenda) -->
+        <div class="planet-next-wrap" id="planet-next-wrap">
+            <button class="action-pill-btn btn-emerald" id="btn-to-agenda">
+                <span>💌 Abrir agenda de diciembre →</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         4TA HOJA: AGENDA DE DICIEMBRE CON 31 POST-ITS
+    ========================================================= -->
+    <section id="stage-agenda">
+        <header class="agenda-header">
+            <h2 class="agenda-title">❤️ Diciembre, un mes para dedicarte palabras bonitas</h2>
+            <p class="agenda-subtitle">Toca cada post-it para descubrir el mensaje especial de cada día ✨</p>
+        </header>
+
+        <div class="postits-grid" id="postits-grid"></div>
+    </section>
+
+    <!-- Modal para leer el mensaje completo de cada Post-it -->
+    <div id="postit-modal">
+        <div class="modal-sheet" id="modal-sheet">
+            <button class="modal-close" id="modal-close" aria-label="Cerrar">✕</button>
+            <h3 class="modal-date" id="modal-date">01 de diciembre</h3>
+            <p class="modal-text" id="modal-text"></p>
+            <div class="modal-nav">
+                <button class="modal-nav-btn" id="btn-prev-day">← Día anterior</button>
+                <button class="modal-nav-btn" id="btn-next-day">Día siguiente →</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           DATOS DE LOS 31 POST-ITS DE DICIEMBRE
+        ========================================================= */
+        var DECEMBER_MESSAGES = [
+            {
+                day: "01 de diciembre",
+                color: "#fce7f3",
+                tilt: "-2deg",
+                text: "Hoy comienza un nuevo mes y quiero empezarlo recordándote lo importante que eres para mí. No sé qué nos tenga preparado la vida, ni cómo se irán acomodando las cosas con el paso de los días, pero sí sé que hay sentimientos que merecen cuidarse y personas que merecen recibir lo mejor de nosotros. Tú eres una de esas personas. Quiero que nunca dudes de lo maravillosa que eres, de lo mucho que vales y de lo bonito que es tenerte en mi vida. Si pudiera pedir algo para este mes, sería que encuentres motivos para sonreír, tranquilidad para tu corazón y muchas razones para sentirte querida. Te mereces cosas bonitas, hoy y siempre."
+            },
+            {
+                day: "02 de diciembre",
+                color: "#dcfce7",
+                tilt: "1.8deg",
+                text: "Hay personas que tienen una manera muy particular de hacer que los días sean diferentes, y tú tienes esa capacidad. A veces no necesitas hacer demasiado, porque basta con tu presencia, una conversación, una sonrisa o simplemente saber que estás ahí para que algo dentro de mí se sienta mejor. Quiero que hoy recuerdes que no tienes que ser perfecta, que no necesitas tener todo resuelto y que también tienes derecho a cansarte, equivocarte y comenzar de nuevo. Me encanta que seas tú, con tus ocurrencias, tus formas, tus momentos buenos y hasta esos días en los que no sabes ni qué quieres. No cambies esa esencia tan bonita que te hace ser quien eres."
+            },
+            {
+                day: "03 de diciembre",
+                color: "#fef9c3",
+                tilt: "-1.5deg",
+                text: "Si hoy pudiera regalarte algo que no se pudiera comprar, te regalaría la tranquilidad de saber lo valiosa que eres. Te regalaría un poquito de esa felicidad que muchas veces das sin darte cuenta, un abrazo de esos que hacen que todo parezca menos complicado y la seguridad de que hay alguien que desea verte bien. Quisiera que cada vez que tengas un día difícil recuerdes que no tienes que cargar con todo tú sola. También mereces que te cuiden, que te escuchen y que te consientan. Ojalá hoy la vida te sorprenda con algo bonito, aunque sea pequeño, porque las personas como tú merecen encontrar felicidad hasta en los detalles más sencillos."
+            },
+            {
+                day: "04 de diciembre",
+                color: "#e0e7ff",
+                tilt: "2.1deg",
+                text: "Hoy quiero hablarte de algo que quizá no te digo tantas veces como debería: admiro muchas cosas de ti. Admiro tu manera de ser, tus ideas, tu personalidad y esa forma tan tuya de enfrentar las cosas. Sé que no todos los días son fáciles y que detrás de una sonrisa también pueden existir preocupaciones que nadie conoce. Pero quiero que sepas que no tienes que demostrarle nada a nadie para ser suficiente. Ya eres una mujer maravillosa por lo que eres, no por lo que consigues ni por lo que los demás esperan de ti. Nunca permitas que un mal día te haga olvidar todo lo bueno que existe en ti."
+            },
+            {
+                day: "05 de diciembre",
+                color: "#ffedd5",
+                tilt: "-1.9deg",
+                text: "Me gustaría que hoy recibieras un abrazo que durara un poquito más de lo normal, de esos que no necesitan explicaciones y que simplemente dicen: aquí estoy. Porque hay momentos en los que las palabras no alcanzan para expresar todo lo que uno siente. Quisiera poder acompañarte en tus días buenos, celebrar tus pequeños logros y también estar cerca cuando las cosas no salgan como esperabas. No quiero que pienses que necesitas estar feliz todo el tiempo para merecer cariño. También eres hermosa en tus días complicados, cuando estás cansada, cuando tienes dudas y cuando simplemente necesitas un momento para ti. Te mando todo mi cariño."
+            },
+            {
+                day: "06 de diciembre",
+                color: "#f3e8ff",
+                tilt: "1.4deg",
+                text: "Hay detalles que parecen pequeños, pero que terminan convirtiéndose en recuerdos enormes. Una conversación inesperada, una risa compartida, una mirada, una broma que solamente nosotros entendemos o ese instante en el que el tiempo parece pasar demasiado rápido. Hoy quiero agradecerte por cada uno de esos momentos. Tal vez algunos parezcan insignificantes, pero para mí tienen un valor especial porque forman parte de nuestra historia. Me gusta pensar que todavía tenemos muchas cosas bonitas por descubrir, lugares por conocer, historias que contar y momentos que algún día recordaremos con una sonrisa. Que nunca nos falten motivos para disfrutar de las cosas sencillas."
+            },
+            {
+                day: "07 de diciembre",
+                color: "#fce7f3",
+                tilt: "-2.2deg",
+                text: "Quiero que hoy te mires al espejo y seas un poquito más amable contigo misma. Que no te concentres solamente en aquello que quisieras cambiar, sino que también reconozcas todo lo bonito que hay en ti. Tu sonrisa, tu mirada, tu manera de hablar, tus ocurrencias y esa personalidad que no se parece a la de nadie. No tienes idea de lo especial que puedes llegar a ser sin siquiera intentarlo. No permitas que las comparaciones te hagan sentir menos ni que las opiniones de otras personas definan cómo te ves. Ojalá pudieras mirarte por un instante con los mismos ojos con los que te mira alguien que te quiere de verdad."
+            },
+            {
+                day: "08 de diciembre",
+                color: "#dcfce7",
+                tilt: "1.6deg",
+                text: "Hoy no quiero prometerte un mundo perfecto, porque sé que la vida no funciona así. Habrá días en los que todo salga bien y otros en los que tendremos que respirar profundo y aprender a tener paciencia. Pero sí quiero que sepas que las cosas bonitas también se construyen con pequeños esfuerzos, con comprensión, con respeto y con ganas de hacer las cosas mejor. Para mí, querer a alguien también significa aprender a escuchar, reconocer los errores y cuidar aquello que nos importa. Deseo que nunca nos falten las ganas de crecer, de aprender y de encontrar nuevas maneras de hacernos felices."
+            },
+            {
+                day: "09 de diciembre",
+                color: "#fef9c3",
+                tilt: "-1.3deg",
+                text: "Si pudiera detener un momento del día de hoy, elegiría uno en el que estuvieras sonriendo. No porque todos tus días tengan que ser perfectos, sino porque me encanta saber que estás bien. Me gustaría que la felicidad te encontrara incluso cuando no la estés buscando, que recibieras buenas noticias, que tus preocupaciones pesaran menos y que pudieras descansar con la tranquilidad de haber hecho lo mejor que pudiste. A veces la vida se vuelve demasiado rápida y olvidamos disfrutar lo que tenemos enfrente. Por eso hoy quiero recordarte que también está bien detenerse, respirar, consentirse y disfrutar de estar aquí."
+            },
+            {
+                day: "10 de diciembre",
+                color: "#e0f2fe",
+                tilt: "2deg",
+                text: "¿Sabes qué me parece bonito de ti? Que tienes tu propia manera de hacer las cosas. No necesitas parecerte a nadie, hablar como alguien más ni intentar encajar en lugares donde no te sientes cómoda. Tu esencia es tuya y eso es precisamente lo que te hace especial. Me gustan tus pequeñas manías, tus gustos, tus expresiones y hasta esas cosas que quizá tú consideras insignificantes. Quiero que nunca pierdas esa autenticidad, porque el mundo ya tiene demasiadas personas intentando ser iguales. Sigue siendo tú, sigue teniendo sueños y sigue encontrando razones para emocionarte con las cosas que amas."
+            },
+            {
+                day: "11 de diciembre",
+                color: "#ffedd5",
+                tilt: "-1.7deg",
+                text: "Hoy quisiera recordarte que estoy orgulloso de ti, incluso por aquellas cosas que quizá nadie más nota. Por levantarte cuando estás cansada, por seguir intentando cuando algo no sale como esperabas, por enfrentar situaciones que no siempre son fáciles y por continuar construyendo tu camino. A veces somos demasiado duros con nosotros mismos y olvidamos reconocer cuánto hemos avanzado. No minimices tus esfuerzos ni te castigues por no tener todo resuelto. Cada paso cuenta, incluso los más pequeños. Espero que algún día puedas reconocer con mucho orgullo todo lo que has logrado y lo fuerte que has sido durante el camino."
+            },
+            {
+                day: "12 de diciembre",
+                color: "#f3e8ff",
+                tilt: "1.9deg",
+                text: "Me gusta imaginar que todavía nos esperan momentos que no hemos vivido. Conversaciones que nos harán reír hasta que nos duela el estómago, salidas improvisadas, fotografías espontáneas, tardes tranquilas y esos planes que empiezan sin saber exactamente cómo van a terminar. No todo tiene que ser extraordinario para convertirse en algo inolvidable. Muchas veces los recuerdos más bonitos nacen de los momentos más sencillos. Hoy deseo que sigamos encontrando esa complicidad que hace especial compartir la vida con alguien. Porque al final, lo que más permanece no son las cosas materiales, sino las emociones que alguien nos hace sentir."
+            },
+            {
+                day: "13 de diciembre",
+                color: "#fce7f3",
+                tilt: "-1.4deg",
+                text: "Quiero que tengas presente algo: no estás obligada a poder con todo. Puedes tener días de poca energía, momentos de incertidumbre y ocasiones en las que simplemente quieras desconectarte del mundo. No tienes que explicarlo todo ni fingir que estás bien cuando no lo estás. Date permiso de descansar, de sentir y de recuperar fuerzas. Me gustaría que la vida fuera generosa contigo, que te diera muchas alegrías y que nunca te faltara alguien con quien puedas hablar sin miedo a ser juzgada. Ojalá hoy encuentres un poquito de paz y termines el día sintiéndote más ligera."
+            },
+            {
+                day: "14 de diciembre",
+                color: "#dcfce7",
+                tilt: "2.2deg",
+                text: "Hay sonrisas que uno recuerda sin proponérselo, y la tuya es una de ellas. Hay palabras que se quedan dando vueltas en la mente y momentos que, aunque hayan durado unos segundos, conservan un lugar especial. Así de bonitos pueden ser los detalles cuando vienen de alguien que significa mucho. Hoy quiero agradecerte por ser parte de mis pensamientos, por las emociones bonitas que despiertas y por todas esas pequeñas cosas que hacen que seas una persona tan especial para mí. Nunca subestimes el efecto que puede tener tu manera de ser en la vida de alguien. A veces haces más bonito un día sin siquiera saberlo."
+            },
+            {
+                day: "15 de diciembre",
+                color: "#fef9c3",
+                tilt: "-2deg",
+                text: "Estamos llegando a la mitad del mes y quiero aprovechar para desearte algo muy sencillo: que seas feliz contigo misma. Que no dependas de que todo salga bien para sentirte en paz, que aprendas a disfrutar tus propios logros y que tengas la valentía de alejarte de aquello que te quite tranquilidad. Quiero verte cumplir tus sueños, descubrir nuevas cosas y sentirte orgullosa de la mujer en la que te estás convirtiendo. Nunca dejes de apostar por ti. Tus proyectos importan, tus sentimientos importan y todo aquello que deseas para tu vida también merece un lugar. No dejes tus sueños para después."
+            },
+            {
+                day: "16 de diciembre",
+                color: "#e0e7ff",
+                tilt: "1.5deg",
+                text: "Si hoy estuviera frente a ti, probablemente comenzaría por darte un beso en la frente y preguntarte cómo estuvo tu día. Después quisiera escucharte, conocer esas pequeñas cosas que te hicieron sonreír y también aquello que quizá te preocupó. No siempre necesitamos grandes planes para demostrar cariño. A veces basta con prestar atención, recordar lo que nos cuentan y estar presentes de verdad. Quiero que nunca pierdas la confianza para expresar lo que sientes y que sepas que tus palabras merecen ser escuchadas. Me gusta la idea de que podamos encontrar refugio en nuestras conversaciones y tranquilidad en nuestra compañía."
+            },
+            {
+                day: "17 de diciembre",
+                color: "#ffedd5",
+                tilt: "-1.8deg",
+                text: "Hoy quiero dedicarte unas palabras diferentes. No quiero hablarte de lo bonita que eres por fuera, sino de todo aquello que existe detrás de tu sonrisa. De tus pensamientos, tus sueños, tus sentimientos, tus miedos y esa parte de ti que no todo el mundo tiene la oportunidad de conocer. Me parece hermoso descubrir poco a poco a una persona, entender sus formas, aprender qué le hace feliz y reconocer qué cosas le preocupan. Quiero que siempre tengas la libertad de ser tú misma, sin máscaras y sin miedo a mostrar tus emociones. No hay nada más bonito que sentirse aceptada tal como una es."
+            },
+            {
+                day: "18 de diciembre",
+                color: "#f3e8ff",
+                tilt: "1.7deg",
+                text: "Ojalá hoy te suceda algo que te haga sonreír de verdad. Quizá una noticia inesperada, una canción que te guste, algo delicioso que puedas disfrutar, una conversación agradable o simplemente un momento en el que sientas que todo está en calma. No esperes a que sucedan cosas enormes para reconocer que también existen motivos para ser feliz. La vida está llena de pequeños regalos que muchas veces pasan desapercibidos por andar pensando en lo que falta. Hoy quiero que disfrutes lo que tienes, que agradezcas lo que has vivido y que mantengas la ilusión por todo aquello que todavía está por llegar."
+            },
+            {
+                day: "19 de diciembre",
+                color: "#fce7f3",
+                tilt: "-2.1deg",
+                text: "Me gustaría que nunca olvidaras que eres mucho más que tus errores, tus preocupaciones o las situaciones difíciles que hayas tenido que enfrentar. Tu historia no se resume en tus momentos complicados y mucho menos en las veces que las cosas no salieron como querías. También eres tus buenos sentimientos, tus esfuerzos, tus aprendizajes y todas esas veces que decidiste seguir adelante. No permitas que el pasado te robe la oportunidad de disfrutar el presente. Siempre habrá espacio para aprender, cambiar y hacer las cosas de una manera diferente. Mereces darte nuevas oportunidades y recibir todo lo bonito que la vida pueda ofrecerte."
+            },
+            {
+                day: "20 de diciembre",
+                color: "#dcfce7",
+                tilt: "1.3deg",
+                text: "Hoy quiero agradecerte por esos detalles tuyos que hacen que me encante conocerte cada día un poquito más. Por tus ocurrencias inesperadas, por las conversaciones que comienzan hablando de cualquier cosa y terminan siendo especiales, por tus gestos y por esa manera tan particular que tienes de expresar lo que sientes. Me gusta descubrir nuevas facetas de ti y entender que nunca terminamos de conocer por completo a una persona. Siempre hay algo nuevo que aprender, algo que descubrir y alguna razón para volver a sorprenderse. Ojalá nunca nos falten esas ganas de seguir conociéndonos y disfrutando de nuestra compañía."
+            },
+            {
+                day: "21 de diciembre",
+                color: "#fef9c3",
+                tilt: "-1.6deg",
+                text: "Quiero desearte una vida llena de momentos que te hagan sentir orgullosa de ti. Que tengas oportunidades para crecer, personas que aporten cosas bonitas a tu camino y la fortaleza necesaria para superar aquello que no puedas controlar. Que nunca tengas que apagar tu luz para hacer sentir cómodos a los demás y que siempre encuentres motivos para seguir siendo esa mujer que tiene tantas cosas bonitas por ofrecer. No te conformes con menos de lo que mereces, no abandones tus sueños y nunca olvides que tu felicidad también debe ser una prioridad. Te deseo todo lo bueno que todavía no has tenido oportunidad de conocer."
+            },
+            {
+                day: "22 de diciembre",
+                color: "#e0f2fe",
+                tilt: "2deg",
+                text: "A veces me pongo a pensar en lo curioso que es coincidir con alguien entre tantas personas que existen en el mundo. Cada quien lleva su propia historia, sus experiencias y sus caminos, y de alguna manera nuestras vidas terminan encontrándose. Por eso considero tan valiosos los momentos que compartimos. No importa si son conversaciones largas o unos cuantos minutos, hay personas cuya compañía simplemente se disfruta. Tú eres alguien a quien me gusta dedicarle tiempo, atención y palabras bonitas. Espero que hoy puedas sentir lo especial que eres y que nunca te falten personas que sepan valorar tu presencia."
+            },
+            {
+                day: "23 de diciembre",
+                color: "#ffedd5",
+                tilt: "-1.9deg",
+                text: "Ya casi llega Navidad y quiero que estos días estén llenos de tranquilidad para ti. Que puedas disfrutar de las personas que quieres, de los pequeños detalles y de esos momentos que hacen que estas fechas tengan un significado especial. Si algo deseo para ti es que no te falten motivos para sonreír y que puedas dejar a un lado, aunque sea por un momento, todas esas preocupaciones que a veces ocupan demasiado espacio en tu mente. Te mereces una temporada bonita, con abrazos sinceros, palabras que reconforten y recuerdos que puedas guardar con mucho cariño. Que tu corazón esté tranquilo y tu sonrisa tenga muchos motivos para aparecer."
+            },
+            {
+                day: "24 de diciembre",
+                color: "#f3e8ff",
+                tilt: "1.6deg",
+                text: "En esta Nochebuena quiero dedicarte algo más que un simple mensaje. Quiero desearte que tengas una noche bonita, que sientas el cariño de quienes te rodean y que puedas disfrutar de cada instante. Para mí, los regalos más importantes no siempre vienen envueltos en papel; a veces son las personas que llegan a nuestra vida, los momentos compartidos y la oportunidad de seguir creando recuerdos. Hoy quiero que sepas que ocupas un lugar muy especial en mis pensamientos y que deseo sinceramente que la felicidad te acompañe. Que esta noche te regale paz, sonrisas y muchos motivos para agradecer."
+            },
+            {
+                day: "25 de diciembre",
+                color: "#fce7f3",
+                tilt: "-1.4deg",
+                text: "¡Feliz Navidad, mi niña hermosa! Hoy quiero recordarte que eres uno de esos regalos que la vida me permitió conocer y que agradezco poder tener en mi historia. Espero que despiertes con ilusión, que disfrutes de cada detalle y que recibas muchos abrazos de las personas que te quieren. Si pudiera pedirte algo, sería que nunca dejes de sonreír, que sigas persiguiendo aquello que te emociona y que conserves esa esencia tan bonita que te caracteriza. Más allá de los regalos, las cenas o las celebraciones, deseo que tengas un corazón tranquilo y que encuentres felicidad en todo aquello que realmente importa. Te mando un abrazo enorme y todo mi cariño."
+            },
+            {
+                day: "26 de diciembre",
+                color: "#dcfce7",
+                tilt: "2.1deg",
+                text: "Después de la emoción de Navidad, quiero que hoy tengas un día tranquilo, de esos en los que no hay prisa por hacer nada y puedes simplemente disfrutar. Quizá descansar un poquito más, comer algo que te guste, ver una película o pasar tiempo con quienes te hacen sentir bien. También quiero recordarte que no tienes que esperar una fecha especial para sentirte importante. Todos los días mereces cariño, respeto, atención y palabras bonitas. Ojalá nunca te acostumbres a recibir menos de lo que mereces y nunca olvides que tu bienestar debe estar entre tus prioridades. Cuídate mucho, porque eres una persona muy valiosa."
+            },
+            {
+                day: "27 de diciembre",
+                color: "#fef9c3",
+                tilt: "-1.8deg",
+                text: "Quedan pocos días para terminar el año y me gustaría que hoy pensaras en todo lo que has conseguido. Quizá hubo cosas que no salieron como las planeaste, momentos que te hicieron llorar y situaciones que te obligaron a ser más fuerte de lo que imaginabas. Pero aquí estás, con nuevas experiencias, aprendizajes y muchas posibilidades por delante. No te quedes solamente con lo que faltó por hacer. Reconoce también cada batalla que enfrentaste y cada vez que encontraste la manera de continuar. Estoy seguro de que todavía tienes muchísimas cosas bonitas por vivir y que lo mejor de tu historia no tiene por qué haber sucedido todavía."
+            },
+            {
+                day: "28 de diciembre",
+                color: "#e0e7ff",
+                tilt: "1.4deg",
+                text: "Si pudiera escribir una lista de las cosas que me gustan de ti, seguramente terminaría escribiendo muchísimo más de lo que imaginaba. Porque no se trata solamente de una característica o de algo que pueda describirse fácilmente. Son muchos detalles juntos: tu forma de expresarte, tus gestos, tus gustos, tus ocurrencias y hasta esas pequeñas cosas que haces sin darte cuenta. Me gusta que seas una persona con pensamientos propios, con sueños y con una historia que merece ser escuchada. No quiero que olvides lo especial que es tu manera de existir. Nunca habrá otra persona exactamente igual a ti, y eso es algo que vale la pena celebrar."
+            },
+            {
+                day: "29 de diciembre",
+                color: "#ffedd5",
+                tilt: "-2deg",
+                text: "Hoy quiero hablarte de los nuevos comienzos. No importa cuántas veces algo no haya salido bien, siempre existe la posibilidad de aprender y construir algo diferente. A veces necesitamos detenernos, reconocer lo que sentimos y comprender qué cosas podemos mejorar. Creo que las relaciones, al igual que las personas, necesitan atención, paciencia y sinceridad para crecer. No se trata de hacer todo perfecto, sino de tener la disposición de cuidar lo que importa y demostrar con acciones aquello que decimos con palabras. Deseo que nunca perdamos la capacidad de aprender, de comprendernos y de hacer que cada día sea una oportunidad para ser mejores."
+            },
+            {
+                day: "30 de diciembre",
+                color: "#f3e8ff",
+                tilt: "1.8deg",
+                text: "Mañana termina un año y comienza una nueva oportunidad para escribir muchas historias. Antes de que eso suceda, quiero agradecerte por haber formado parte de mis días, por los momentos que compartimos y por todas esas experiencias que, de una u otra manera, dejan algo en nosotros. Si hubo días difíciles, deseo que podamos aprender de ellos. Si hubo momentos felices, espero que podamos recordarlos con una sonrisa. Y si todavía existen sueños pendientes, ojalá tengamos la valentía de perseguirlos. Quiero que cierres este año sabiendo que eres una mujer extraordinaria, que mereces cosas maravillosas y que tienes mucho por lo cual sentirte orgullosa."
+            },
+            {
+                day: "31 de diciembre",
+                color: "#fce7f3",
+                tilt: "-1.5deg",
+                text: "Llegamos al último día de diciembre y no quería dejar que terminara este mes sin dedicarte unas palabras especiales. De los 31 días que tuvo este mes, quise encontrar 31 maneras diferentes de recordarte lo importante que eres. No porque un mensaje pueda expresar todo lo que alguien siente, sino porque a veces las palabras son una bonita forma de demostrar que pensamos en una persona y que deseamos verla feliz. Hoy quiero desearte un año nuevo lleno de oportunidades, tranquilidad, salud, sueños cumplidos y momentos que te hagan sentir viva."
+            }
+        ];
+
+        /* =========================================================
+           CONTROL DE AUDIO (CANCIÓN DE MATISSE)
+        ========================================================= */
+        var bgMusic = document.getElementById('bg-music');
+        var btnAudio = document.getElementById('btn-audio');
+        var isMusicStarted = false;
+        var userPausedMusic = false;
+        var volumeAnimFrame = null;
+
+        function startMatisseSong() {
+            if (!bgMusic || userPausedMusic) return;
+            if (!isMusicStarted) {
+                bgMusic.volume = 0.85;
+            }
+            var p = bgMusic.play();
+            if (p !== undefined) {
+                p.then(function () {
+                    isMusicStarted = true;
+                    btnAudio.textContent = '🔊';
+                }).catch(function () {});
+            }
+        }
+
+        function stopMatisseSong() {
+            if (!bgMusic) return;
+            if (volumeAnimFrame) cancelAnimationFrame(volumeAnimFrame);
+            bgMusic.pause();
+            btnAudio.textContent = '🔇';
+        }
+
+        function smoothVolumeTo(targetVol, durationMs) {
+            if (!bgMusic) return;
+            if (volumeAnimFrame) cancelAnimationFrame(volumeAnimFrame);
+            var startVol = bgMusic.volume;
+            var startTime = performance.now();
+
+            function step(now) {
+                var t = Math.min((now - startTime) / durationMs, 1);
+                bgMusic.volume = startVol + (targetVol - startVol) * t;
+                if (t < 1) {
+                    volumeAnimFrame = requestAnimationFrame(step);
+                }
+            }
+            volumeAnimFrame = requestAnimationFrame(step);
+        }
+
+        btnAudio.addEventListener('click', function (e) {
+            e.stopPropagation();
+            if (bgMusic.paused) {
+                userPausedMusic = false;
+                startMatisseSong();
+            } else {
+                userPausedMusic = true;
+                stopMatisseSong();
+            }
+        });
+
+        /* =========================================================
+           ESCENA 3D DEL PLANETA (3RA HOJA)
+        ========================================================= */
+        var planetSceneController = {
+            initialized: false,
+            running: false,
+            resetAndPlay: function () {},
+            pauseLoop: function () { this.running = false; }
+        };
+
+        function setupPlanetUniverse() {
+            if (planetSceneController.initialized) return;
+            if (typeof THREE === 'undefined') return;
+            planetSceneController.initialized = true;
+
+            try {
+                var container = document.getElementById('canvas-container');
+                var skyMessage = document.getElementById('sky-message');
+                var finalLetter = document.getElementById('final-letter');
+                var p1 = document.getElementById('p1');
+                var p2 = document.getElementById('p2');
+                var p3 = document.getElementById('p3');
+                var sig = document.getElementById('sig');
+                var planetNextWrap = document.getElementById('planet-next-wrap');
+
+                var scene = new THREE.Scene();
+                scene.fog = new THREE.FogExp2(0x05020c, 0.015);
+
+                var camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+                camera.position.set(0, 0.4, 9.2);
+
+                var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                container.appendChild(renderer.domElement);
+
+                var controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.05;
+                controls.enablePan = false;
+                controls.minDistance = 5.2;
+                controls.maxDistance = 15;
+
+                var ambientLight = new THREE.AmbientLight(0x3b2854, 1.3);
+                scene.add(ambientLight);
+
+                var sunLight = new THREE.DirectionalLight(0xfff0dd, 0.35);
+                sunLight.position.set(4, 6, 7);
+                scene.add(sunLight);
+
+                var rimLight = new THREE.PointLight(0xf472b6, 1.4, 25);
+                rimLight.position.set(-5, -3, 5);
+                scene.add(rimLight);
+
+                var starGeo = new THREE.BufferGeometry();
+                var starCount = 1200;
+                var starPos = new Float32Array(starCount * 3);
+                for (var i = 0; i < starCount * 3; i++) {
+                    starPos[i] = (Math.random() - 0.5) * 90;
+                }
+                starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+                var starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, transparent: true, opacity: 0.85 });
+                var starsField = new THREE.Points(starGeo, starMat);
+                scene.add(starsField);
+
+                var planetGroup = new THREE.Group();
+                scene.add(planetGroup);
+
+                var planetRadius = 2.15;
+                var planetGeo = new THREE.IcosahedronGeometry(planetRadius, 5);
+                var posAttr = planetGeo.attributes.position;
+                var v = new THREE.Vector3();
+                for (var j = 0; j < posAttr.count; j++) {
+                    v.fromBufferAttribute(posAttr, j);
+                    var n = Math.sin(v.x * 2.5) * Math.cos(v.y * 2.5) * Math.sin(v.z * 2.5) * 0.08;
+                    v.normalize().multiplyScalar(planetRadius + n);
+                    posAttr.setXYZ(j, v.x, v.y, v.z);
+                }
+                planetGeo.computeVertexNormals();
+
+                var planetMat = new THREE.MeshStandardMaterial({
+                    color: 0x1e3a2f,
+                    roughness: 0.85,
+                    metalness: 0.1,
+                    flatShading: true
+                });
+                var planetMesh = new THREE.Mesh(planetGeo, planetMat);
+                planetGroup.add(planetMesh);
+
+                var atmoGeo = new THREE.SphereGeometry(planetRadius * 1.08, 32, 32);
+                var atmoMat = new THREE.MeshBasicMaterial({
+                    color: 0x6ee7b7,
+                    transparent: true,
+                    opacity: 0.16,
+                    side: THREE.BackSide
+                });
+                var atmoMesh = new THREE.Mesh(atmoGeo, atmoMat);
+                planetGroup.add(atmoMesh);
+
+                var trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.9 });
+                var leavesMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8, flatShading: true });
+                var treeGeo = new THREE.ConeGeometry(0.14, 0.36, 6);
+                var trunkGeo = new THREE.CylinderGeometry(0.03, 0.04, 0.14, 5);
+
+                for (var t = 0; t < 110; t++) {
+                    var phi = Math.acos(2 * Math.random() - 1);
+                    var theta = Math.random() * Math.PI * 2;
+                    var dir = new THREE.Vector3(
+                        Math.sin(phi) * Math.cos(theta),
+                        Math.cos(phi),
+                        Math.sin(phi) * Math.sin(theta)
+                    );
+                    if (dir.z > 0.62 && Math.abs(dir.x) < 0.72 && Math.abs(dir.y) < 0.72) continue;
+
+                    var tree = new THREE.Group();
+                    var trunk = new THREE.Mesh(trunkGeo, trunkMat);
+                    trunk.position.y = 0.07;
+                    var crown = new THREE.Mesh(treeGeo, leavesMat);
+                    crown.position.y = 0.28;
+                    tree.add(trunk);
+                    tree.add(crown);
+
+                    tree.position.copy(dir).multiplyScalar(planetRadius + 0.02);
+                    tree.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+                    var sc = 0.7 + Math.random() * 0.6;
+                    tree.scale.set(sc, sc, sc);
+                    planetGroup.add(tree);
+                }
+
+                function getHeartPointOnPlanet(t, scaleFactor) {
+                    var hx = 16 * Math.pow(Math.sin(t), 3);
+                    var hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                    var nx = (hx / 16) * scaleFactor;
+                    var ny = ((hy + 2.2) / 16) * scaleFactor;
+                    var r2 = nx * nx + ny * ny;
+                    var nz = Math.sqrt(Math.max(0.05, 1 - r2 * 0.45));
+                    var vec = new THREE.Vector3(nx, ny, nz).normalize().multiplyScalar(planetRadius + 0.08);
+                    return vec;
+                }
+
+                function createGlowStar(colorHex) {
+                    var group = new THREE.Group();
+                    var core = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.11, 16, 16),
+                        new THREE.MeshBasicMaterial({ color: 0xffffff })
+                    );
+                    var halo = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.26, 16, 16),
+                        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.55 })
+                    );
+                    group.add(core);
+                    group.add(halo);
+                    return group;
+                }
+
+                var starTu = createGlowStar(0xff5c97);
+                var starYo = createGlowStar(0xffc236);
+                planetGroup.add(starTu);
+                planetGroup.add(starYo);
+
+                var maxTrail = 600;
+                var trailPositions = new Float32Array(maxTrail * 3);
+                var trailColors = new Float32Array(maxTrail * 3);
+                var trailGeo = new THREE.BufferGeometry();
+                trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+                trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
+                trailGeo.setDrawRange(0, 0);
+
+                var trailMat = new THREE.PointsMaterial({
+                    size: 0.13,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.95
+                });
+                var trailPoints = new THREE.Points(trailGeo, trailMat);
+                planetGroup.add(trailPoints);
+                var trailCount = 0;
+
+                function addTrailPoint(vec, hexColor) {
+                    if (trailCount >= maxTrail) return;
+                    trailPositions[trailCount * 3] = vec.x;
+                    trailPositions[trailCount * 3 + 1] = vec.y;
+                    trailPositions[trailCount * 3 + 2] = vec.z;
+                    var c = new THREE.Color(hexColor);
+                    trailColors[trailCount * 3] = c.r;
+                    trailColors[trailCount * 3 + 1] = c.g;
+                    trailColors[trailCount * 3 + 2] = c.b;
+                    trailCount++;
+                    trailGeo.setDrawRange(0, trailCount);
+                    trailGeo.attributes.position.needsUpdate = true;
+                    trailGeo.attributes.color.needsUpdate = true;
+                }
+
+                var flowersGroup = new THREE.Group();
+                flowersGroup.visible = false;
+                flowersGroup.scale.set(0.001, 0.001, 0.001);
+                planetGroup.add(flowersGroup);
+
+                var flowerColors = [0xff5c97, 0xff85b3, 0xffc236, 0xf472b6, 0x86efac];
+                var petalGeo = new THREE.SphereGeometry(0.085, 8, 8);
+                for (var f = 0; f < 85; f++) {
+                    var ft = Math.random() * Math.PI * 2;
+                    var fScale = (0.18 + Math.random() * 0.72) * 0.88;
+                    var fPos = getHeartPointOnPlanet(ft, fScale);
+                    var flower = new THREE.Mesh(
+                        petalGeo,
+                        new THREE.MeshStandardMaterial({
+                            color: flowerColors[f % flowerColors.length],
+                            emissive: flowerColors[f % flowerColors.length],
+                            emissiveIntensity: 0.35,
+                            roughness: 0.4
+                        })
+                    );
+                    flower.position.copy(fPos);
+                    flowersGroup.add(flower);
+                }
+
+                var ringCanvas = document.createElement('canvas');
+                ringCanvas.width = 2048;
+                ringCanvas.height = 128;
+                var rCtx = ringCanvas.getContext('2d');
+                rCtx.clearRect(0, 0, ringCanvas.width, ringCanvas.height);
+                rCtx.font = "bold 44px 'Century Gothic', 'Questrial', sans-serif";
+                rCtx.fillStyle = "#fce7f3";
+                rCtx.textAlign = "center";
+                rCtx.textBaseline = "middle";
+                var ringPhrase = "   ♥   Tú sigues siendo mi lugar   ♥   Feliz 03 mi amor   ";
+                rCtx.fillText(ringPhrase + ringPhrase, 1024, 64);
+
+                var ringTex = new THREE.CanvasTexture(ringCanvas);
+                ringTex.wrapS = THREE.RepeatWrapping;
+                ringTex.repeat.set(2, 1);
+
+                var ringGeo = new THREE.CylinderGeometry(3.05, 3.05, 0.34, 64, 1, true);
+                var ringMat = new THREE.MeshBasicMaterial({
+                    map: ringTex,
+                    transparent: true,
+                    opacity: 0,
+                    side: THREE.DoubleSide
+                });
+                var ringMesh = new THREE.Mesh(ringGeo, ringMat);
+                ringMesh.rotation.x = 0.25;
+                ringMesh.rotation.z = -0.12;
+                planetGroup.add(ringMesh);
+
+                var clock = new THREE.Clock();
+                var elapsed = 0;
+                var currentSkyText = '';
+                var agendaBtnShown = false;
+
+                function setSkyMessage(text) {
+                    if (currentSkyText === text) return;
+                    currentSkyText = text;
+                    skyMessage.classList.remove('visible');
+                    setTimeout(function () {
+                        skyMessage.textContent = text;
+                        if (text) skyMessage.classList.add('visible');
+                    }, 220);
+                }
+
+                function animateLoop() {
+                    if (!planetSceneController.running) return;
+                    requestAnimationFrame(animateLoop);
+
+                    var dt = Math.min(clock.getDelta(), 0.05);
+                    elapsed += dt;
+
+                    starsField.rotation.y += dt * 0.015;
+                    ringMesh.rotation.y -= dt * 0.28;
+
+                    if (elapsed < 3.2) {
+                        setSkyMessage(elapsed < 1.6 ? 'Tú, por tu lado.' : 'Yo, por el mío.');
+                        var a1 = elapsed * 1.4;
+                        starTu.position.set(Math.cos(a1) * 2.55, Math.sin(a1 * 0.8) * 1.1 + 0.5, Math.sin(a1) * 2.55);
+                        starYo.position.set(Math.cos(a1 + Math.PI) * 2.55, Math.sin(a1 * 0.8 + 1) * 1.1 + 0.5, Math.sin(a1 + Math.PI) * 2.55);
+                    } else if (elapsed < 5.0) {
+                        setSkyMessage('Hasta que un día...');
+                        var k = (elapsed - 3.2) / 1.8;
+                        var topHeart = getHeartPointOnPlanet(0, 0.92);
+                        starTu.position.lerp(topHeart, k * 0.18 + 0.04);
+                        starYo.position.lerp(topHeart, k * 0.18 + 0.04);
+                    } else if (elapsed < 9.5) {
+                        setSkyMessage('Nuestros caminos se encontraron.');
+                        var prog = (elapsed - 5.0) / 4.5;
+                        var tRight = prog * Math.PI;
+                        var tLeft = -prog * Math.PI;
+                        var pRight = getHeartPointOnPlanet(tRight, 0.92);
+                        var pLeft = getHeartPointOnPlanet(tLeft, 0.92);
+                        starTu.position.copy(pRight);
+                        starYo.position.copy(pLeft);
+                        addTrailPoint(pRight, 0xff5c97);
+                        addTrailPoint(pLeft, 0xffc236);
+                    } else if (elapsed < 13.5) {
+                        setSkyMessage('Tú sigues siendo mi lugar.');
+                        var bloomK = Math.min((elapsed - 9.5) / 2.2, 1);
+                        flowersGroup.visible = true;
+                        var sVal = 0.001 + bloomK * 0.999;
+                        flowersGroup.scale.set(sVal, sVal, sVal);
+                        ringMat.opacity = bloomK * 0.92;
+                        sunLight.intensity = 0.35 + bloomK * 1.15;
+                        atmoMat.opacity = 0.16 + bloomK * 0.16;
+                    } else {
+                        skyMessage.classList.remove('visible');
+                        var downK = Math.min((elapsed - 13.5) / 1.8, 1);
+                        planetGroup.position.y = -downK * 2.35;
+                        flowersGroup.scale.setScalar(1 + Math.sin(elapsed * 3) * 0.03);
+
+                        if (downK > 0.35) finalLetter.classList.add('visible');
+                        if (elapsed > 14.8) p1.classList.add('show');
+                        if (elapsed > 16.0) p2.classList.add('show');
+                        if (elapsed > 17.2) p3.classList.add('show');
+                        if (elapsed > 18.2) sig.classList.add('show');
+
+                        if (elapsed > 19.2 && !agendaBtnShown) {
+                            agendaBtnShown = true;
+                            planetNextWrap.classList.add('visible');
+                        }
+                    }
+
+                    controls.update();
+                    renderer.render(scene, camera);
+                }
+
+                planetSceneController.resetAndPlay = function () {
+                    elapsed = 0;
+                    trailCount = 0;
+                    agendaBtnShown = false;
+
+                    trailGeo.setDrawRange(0, 0);
+                    flowersGroup.visible = false;
+                    flowersGroup.scale.set(0.001, 0.001, 0.001);
+                    ringMat.opacity = 0;
+                    planetGroup.position.set(0, 0, 0);
+                    sunLight.intensity = 0.35;
+                    atmoMat.opacity = 0.16;
+
+                    finalLetter.classList.remove('visible');
+                    p1.classList.remove('show');
+                    p2.classList.remove('show');
+                    p3.classList.remove('show');
+                    sig.classList.remove('show');
+                    planetNextWrap.classList.remove('visible');
+
+                    currentSkyText = '';
+                    setSkyMessage('Tú, por tu lado.');
+                    skyMessage.classList.add('visible');
+
+                    planetSceneController.running = true;
+                    clock.getDelta();
+                    animateLoop();
+                };
+
+                window.addEventListener('resize', function () {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+            } catch (err) {
+                console.error('Error inicializando escena 3D:', err);
+            }
+        }
+
+        /* =========================================================
+           AGENDA DE DICIEMBRE CON 31 POST-ITS (4TA HOJA)
+        ========================================================= */
+        var openedDays = {};
+        var currentModalIndex = 0;
+        var agendaRendered = false;
+
+        function renderDecemberAgenda() {
+            var grid = document.getElementById('postits-grid');
+            if (agendaRendered) return;
+            agendaRendered = true;
+            grid.innerHTML = '';
+
+            DECEMBER_MESSAGES.forEach(function (item, idx) {
+                var card = document.createElement('div');
+                card.className = 'postit-card';
+                card.style.backgroundColor = item.color;
+                card.style.transform = 'rotate(' + item.tilt + ')';
+                card.dataset.index = idx;
+
+                var dateEl = document.createElement('div');
+                dateEl.className = 'postit-date';
+                dateEl.textContent = item.day;
+
+                var statusEl = document.createElement('div');
+                statusEl.className = 'postit-status';
+                statusEl.textContent = 'Toca para abrir ✨';
+
+                card.appendChild(dateEl);
+                card.appendChild(statusEl);
+
+                card.addEventListener('click', function () {
+                    openPostitModal(idx);
+                });
+
+                grid.appendChild(card);
+            });
+        }
+
+        function openPostitModal(index) {
+            currentModalIndex = index;
+            var item = DECEMBER_MESSAGES[index];
+            var modal = document.getElementById('postit-modal');
+            var sheet = document.getElementById('modal-sheet');
+            var dateEl = document.getElementById('modal-date');
+            var textEl = document.getElementById('modal-text');
+
+            sheet.style.backgroundColor = item.color;
+            dateEl.textContent = '❤️ ' + item.day;
+            textEl.textContent = item.text;
+
+            openedDays[index] = true;
+            var cards = document.querySelectorAll('.postit-card');
+            if (cards[index]) {
+                cards[index].classList.add('opened');
+                var st = cards[index].querySelector('.postit-status');
+                if (st) st.textContent = 'Leído 💖';
+            }
+
+            document.getElementById('btn-prev-day').disabled = (index === 0);
+            document.getElementById('btn-next-day').disabled = (index === DECEMBER_MESSAGES.length - 1);
+
+            modal.classList.add('open');
+        }
+
+        document.getElementById('modal-close').addEventListener('click', function () {
+            document.getElementById('postit-modal').classList.remove('open');
+        });
+
+        document.getElementById('postit-modal').addEventListener('click', function (e) {
+            if (e.target.id === 'postit-modal') {
+                document.getElementById('postit-modal').classList.remove('open');
+            }
+        });
+
+        document.getElementById('btn-prev-day').addEventListener('click', function () {
+            if (currentModalIndex > 0) openPostitModal(currentModalIndex - 1);
+        });
+
+        document.getElementById('btn-next-day').addEventListener('click', function () {
+            if (currentModalIndex < DECEMBER_MESSAGES.length - 1) openPostitModal(currentModalIndex + 1);
+        });
+
+        /* =========================================================
+           NAVEGACIÓN ENTRE LAS 4 HOJAS Y REPRODUCTOR DUAL DE VIDEO
+        ========================================================= */
+        window.onload = function () {
+            var currentPage = 1;
+
+            // En la 3ra o 4ta hoja, asegura que la música inicie si el navegador pidió interacción extra
+            document.body.addEventListener('pointerdown', function () {
+                if (currentPage >= 3 && bgMusic.paused && !userPausedMusic) {
+                    startMatisseSong();
+                }
+            });
+
+            var stageCover = document.getElementById('stage-cover');
+            var stageVideo = document.getElementById('stage-video');
+            var stagePlanet = document.getElementById('stage-planet');
+            var stageAgenda = document.getElementById('stage-agenda');
+
+            var storyVideo = document.getElementById('story-video');
+            var videoSoundPill = document.getElementById('video-sound-pill');
+
+            function playStoryVideo() {
+                if (!storyVideo) return;
+                if (videoSoundPill) videoSoundPill.classList.remove('visible');
+                storyVideo.currentTime = 0;
+                storyVideo.muted = false;
+                storyVideo.volume = 1.0;
+
+                var playPromise = storyVideo.play();
+                if (playPromise !== undefined) {
+                    playPromise.catch(function () {
+                        // Respaldo si el navegador bloquea el inicio automático con audio
+                        storyVideo.muted = true;
+                        storyVideo.play().then(function () {
+                            if (videoSoundPill) videoSoundPill.classList.add('visible');
+                        }).catch(function () {});
+                    });
+                }
+            }
+
+            if (videoSoundPill && storyVideo) {
+                videoSoundPill.addEventListener('click', function () {
+                    storyVideo.muted = false;
+                    storyVideo.volume = 1.0;
+                    storyVideo.play().catch(function () {});
+                    videoSoundPill.classList.remove('visible');
+                });
+
+                storyVideo.addEventListener('volumechange', function () {
+                    if (!storyVideo.muted && storyVideo.volume > 0) {
+                        videoSoundPill.classList.remove('visible');
+                    }
+                });
+            }
+
+            // Control centralizado de las 4 hojas (1: Portada, 2: Video, 3: Planeta, 4: Post-its)
+            var btnPagePrev = document.getElementById('btn-page-prev');
+            var btnPageNext = document.getElementById('btn-page-next');
+            var pageDots = document.querySelectorAll('.page-dot');
+
+            function goToPage(pageNum) {
+                if (pageNum < 1) pageNum = 1;
+                if (pageNum > 4) pageNum = 4;
+                currentPage = pageNum;
+
+                // Actualizar estado de la barra de navegación
+                btnPagePrev.disabled = (currentPage === 1);
+                btnPageNext.disabled = (currentPage === 4);
+                pageDots.forEach(function (dot) {
+                    var p = parseInt(dot.dataset.page, 10);
+                    if (p === currentPage) {
+                        dot.classList.add('active');
+                    } else {
+                        dot.classList.remove('active');
+                    }
+                });
+
+                // Ocultar todas las etapas antes de activar la correspondiente
+                if (stageCover) stageCover.classList.add('hidden');
+                if (stageVideo) stageVideo.classList.remove('active');
+                if (stagePlanet) stagePlanet.classList.remove('active');
+                if (stageAgenda) stageAgenda.classList.remove('active');
+
+                if (currentPage !== 2 && storyVideo && !storyVideo.paused) {
+                    storyVideo.pause();
+                }
+                if (currentPage !== 3) {
+                    planetSceneController.pauseLoop();
+                }
+
+                if (currentPage === 1) {
+                    // 1RA HOJA: Portada sin música de fondo para dejar libre el video siguiente
+                    stopMatisseSong();
+                    if (stageCover) stageCover.classList.remove('hidden');
+                } else if (currentPage === 2) {
+                    // 2DA HOJA: Video MP4 reproduciéndose directamente en pantalla
+                    stopMatisseSong();
+                    if (stageVideo) stageVideo.classList.add('active');
+                    playStoryVideo();
+                } else if (currentPage === 3) {
+                    // 3RA HOJA: Planeta 3D acompañado de la canción de Matisse
+                    startMatisseSong();
+                    smoothVolumeTo(0.82, 900);
+                    setupPlanetUniverse();
+                    if (stagePlanet) stagePlanet.classList.add('active');
+                    planetSceneController.resetAndPlay();
+                } else if (currentPage === 4) {
+                    // 4TA HOJA: Agenda de Diciembre
+                    startMatisseSong();
+                    smoothVolumeTo(0.65, 900);
+                    renderDecemberAgenda();
+                    if (stageAgenda) stageAgenda.classList.add('active');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
+
+            // Eventos de botones principales y flechas de navegación
+            var btnStartStory = document.getElementById('btn-start-story');
+            if (btnStartStory) {
+                btnStartStory.addEventListener('click', function () {
+                    goToPage(2);
+                });
+            }
+
+            var btnToPlanet = document.getElementById('btn-to-planet');
+            if (btnToPlanet) {
+                btnToPlanet.addEventListener('click', function () {
+                    goToPage(3);
+                });
+            }
+
+            var btnToAgenda = document.getElementById('btn-to-agenda');
+            if (btnToAgenda) {
+                btnToAgenda.addEventListener('click', function () {
+                    goToPage(4);
+                });
+            }
+
+            if (btnPagePrev) {
+                btnPagePrev.addEventListener('click', function () {
+                    goToPage(currentPage - 1);
+                });
+            }
+
+            if (btnPageNext) {
+                btnPageNext.addEventListener('click', function () {
+                    goToPage(currentPage + 1);
+                });
+            }
+
+            pageDots.forEach(function (dot) {
+                dot.addEventListener('click', function () {
+                    var targetPage = parseInt(dot.dataset.page, 10);
+                    goToPage(targetPage);
+                });
+            });
+
+            var btnFullscreen = document.getElementById('btn-fullscreen');
+            if (btnFullscreen) {
+                btnFullscreen.addEventListener('click', function () {
+                    try {
+                        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                            var el = document.documentElement;
+                            var reqFs = el.requestFullscreen || el.webkitRequestFullscreen;
+                            if (reqFs) {
+                                var reqPromise = reqFs.call(el);
+                                if (reqPromise && typeof reqPromise.catch === 'function') {
+                                    reqPromise.catch(function () {});
+                                }
+                            }
+                        } else {
+                            var exitFs = document.exitFullscreen || document.webkitExitFullscreen;
+                            if (exitFs) {
+                                var exitPromise = exitFs.call(document);
+                                if (exitPromise && typeof exitPromise.catch === 'function') {
+                                    exitPromise.catch(function () {});
+                                }
+                            }
+                        }
+                    } catch (err) {}
+                });
+            }
+        };
+    </script>
+</body>
+</html>
